@@ -10,7 +10,7 @@ const tabs = [
 
 const TabNavigation = ({ activeTab, onTabChange }) => {
   return (
-    <nav className="tab-nav-container">
+    <nav className="tab-nav-container" >
       {tabs.map((tab) => {
         const isActive = activeTab === tab.id;
         return (

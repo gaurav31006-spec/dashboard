@@ -40,7 +40,7 @@ const Overview = () => {
 
   const dynamicViewsOverTime = useMemo(() => {
     const total = dashboardData.views || 0;
-    const labels = ['Aug 13', 'Aug 18', 'Aug 26', 'Sep 2', 'Sep 9'];
+    const labels = ['Oct 4', 'Oct 12', 'Oct 19', 'Oct 25', 'Nov 2'];
     return labels.map((date) => {
       const factor = 0.7 + Math.random() * 0.6;
       return { date, count: Math.floor((total / labels.length) * factor) };
@@ -65,7 +65,7 @@ const Overview = () => {
       <div style={{ padding: '20px 16px 4px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
           <span style={{ fontSize: '15px', fontWeight: '600', color: '#e5e5e5' }}>Views over time</span>
-          <span style={{ fontSize: '12px', color: '#737373' }}>Aug 13 - Sep 11</span>
+          <span style={{ fontSize: '12px', color: '#737373' }}>Oct 04 - Nov 03</span>
         </div>
         <div style={{ fontSize: '34px', fontWeight: '700', color: '#fff', lineHeight: 1.1, marginBottom: '4px' }}>
           {formatNum(totalViews)}
