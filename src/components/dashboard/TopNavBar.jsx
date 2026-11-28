@@ -2,16 +2,13 @@ import React, { useState } from 'react';
 import { ArrowLeft, Share, Info, Edit3 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
-const TopNavBar = ({ onBack, title = "Your dashboard" }) => {
+const TopNavBar = ({ onBack, title = "Your dashboard", onShareClick }) => {
   const navigate = useNavigate();
   const [showInfo, setShowInfo] = useState(false);
-  const [copied, setCopied] = useState(false);
 
   const handleShare = () => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(window.location.href);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+    if (onShareClick) {
+      onShareClick();
     }
   };
 
@@ -59,7 +56,7 @@ const TopNavBar = ({ onBack, title = "Your dashboard" }) => {
         {/* Right Action Icons */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
           <button
-            onClick={handleShare}
+            onClick={onShareClick || handleShare}
             style={{
               background: 'none',
               border: 'none',
@@ -69,29 +66,11 @@ const TopNavBar = ({ onBack, title = "Your dashboard" }) => {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              position: 'relative',
             }}
-            aria-label="Share"
-            title="Share dashboard"
+            aria-label="Edit Dashboard Data"
+            title="Edit Dashboard Data"
           >
             <Share size={20} strokeWidth={2} />
-            {copied && (
-              <span style={{
-                position: 'absolute',
-                top: '28px',
-                right: 0,
-                backgroundColor: '#262626',
-                color: '#fff',
-                fontSize: '11px',
-                padding: '3px 8px',
-                borderRadius: '6px',
-                whiteSpace: 'nowrap',
-                zIndex: 100,
-                border: '1px solid #3f3f46',
-              }}>
-                Link copied!
-              </span>
-            )}
           </button>
 
           <button

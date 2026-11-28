@@ -6,7 +6,7 @@ const DataContext = createContext();
 
 export const useData = () => useContext(DataContext);
 
-const STORAGE_KEY = 'insta_dashboard_custom_data_v2';
+const STORAGE_KEY = 'insta_dashboard_custom_data_v6';
 
 export const DataProvider = ({ children }) => {
   // Load saved data from localStorage or fallback to initial video-accurate defaults
@@ -66,31 +66,31 @@ export const DataProvider = ({ children }) => {
           midTick: formatTick(midVal),
           minTick: '0',
           points: periodId === '7d' ? [
-            { date: 'Nov 21', val: Math.round(rawViews * 0.104), label: formatTick(rawViews * 0.104) },
-            { date: 'Nov 22', val: Math.round(rawViews * 0.114), label: formatTick(rawViews * 0.114) },
-            { date: 'Nov 23', val: Math.round(rawViews * 0.127), label: formatTick(rawViews * 0.127) },
-            { date: 'Nov 24', val: Math.round(rawViews * 0.157), label: formatTick(rawViews * 0.157) },
-            { date: 'Nov 25', val: Math.round(rawViews * 0.171), label: formatTick(rawViews * 0.171) },
-            { date: 'Nov 26', val: Math.round(rawViews * 0.185), label: formatTick(rawViews * 0.185) },
-            { date: 'Nov 27', val: Math.round(rawViews * 0.142), label: formatTick(rawViews * 0.142) },
+            { date: 'Nov 23', val: Math.round(rawViews * 0.104), label: formatTick(rawViews * 0.104) },
+            { date: 'Nov 24', val: Math.round(rawViews * 0.114), label: formatTick(rawViews * 0.114) },
+            { date: 'Nov 25', val: Math.round(rawViews * 0.127), label: formatTick(rawViews * 0.127) },
+            { date: 'Nov 26', val: Math.round(rawViews * 0.157), label: formatTick(rawViews * 0.157) },
+            { date: 'Nov 27', val: Math.round(rawViews * 0.171), label: formatTick(rawViews * 0.171) },
+            { date: 'Nov 28', val: Math.round(rawViews * 0.185), label: formatTick(rawViews * 0.185) },
+            { date: 'Nov 29', val: Math.round(rawViews * 0.142), label: formatTick(rawViews * 0.142) },
           ] : [
-            { date: 'Oct 29', val: Math.round(rawViews * 0.011) },
-            { date: 'Oct 31', val: Math.round(rawViews * 0.013) },
-            { date: 'Nov 02', val: Math.round(rawViews * 0.016) },
-            { date: 'Nov 04', val: Math.round(rawViews * 0.015) },
-            { date: 'Nov 06', val: Math.round(rawViews * 0.020) },
-            { date: 'Nov 08', val: Math.round(rawViews * 0.023) },
-            { date: 'Nov 10', val: Math.round(rawViews * 0.021) },
-            { date: 'Nov 12', val: Math.round(rawViews * 0.026) },
-            { date: 'Nov 14', val: Math.round(rawViews * 0.032) },
-            { date: 'Nov 16', val: Math.round(rawViews * 0.038) },
-            { date: 'Nov 18', val: Math.round(rawViews * 0.035) },
-            { date: 'Nov 20', val: Math.round(rawViews * 0.045) },
-            { date: 'Nov 22', val: Math.round(rawViews * 0.055) },
-            { date: 'Nov 24', val: Math.round(rawViews * 0.076) },
-            { date: 'Nov 25', val: Math.round(rawViews * 0.098) },
-            { date: 'Nov 26', val: Math.round(rawViews * 0.118) },
-            { date: 'Nov 27', val: Math.round(rawViews * 0.103) },
+            { date: 'Oct 31', val: Math.round(rawViews * 0.011) },
+            { date: 'Nov 02', val: Math.round(rawViews * 0.013) },
+            { date: 'Nov 04', val: Math.round(rawViews * 0.016) },
+            { date: 'Nov 06', val: Math.round(rawViews * 0.015) },
+            { date: 'Nov 08', val: Math.round(rawViews * 0.020) },
+            { date: 'Nov 10', val: Math.round(rawViews * 0.023) },
+            { date: 'Nov 12', val: Math.round(rawViews * 0.021) },
+            { date: 'Nov 14', val: Math.round(rawViews * 0.026) },
+            { date: 'Nov 16', val: Math.round(rawViews * 0.032) },
+            { date: 'Nov 18', val: Math.round(rawViews * 0.038) },
+            { date: 'Nov 20', val: Math.round(rawViews * 0.035) },
+            { date: 'Nov 22', val: Math.round(rawViews * 0.045) },
+            { date: 'Nov 24', val: Math.round(rawViews * 0.055) },
+            { date: 'Nov 26', val: Math.round(rawViews * 0.076) },
+            { date: 'Nov 27', val: Math.round(rawViews * 0.098) },
+            { date: 'Nov 28', val: Math.round(rawViews * 0.118) },
+            { date: 'Nov 29', val: Math.round(rawViews * 0.103) },
           ]
         };
       }

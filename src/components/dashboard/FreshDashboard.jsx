@@ -7,18 +7,25 @@ import HomeTab from './HomeTab';
 import PerformanceTab from './PerformanceTab';
 import ContentTab from './ContentTab';
 import AudienceTab from './AudienceTab';
+import DashboardFormPage from '../../pages/DashboardFormPage';
 import { useData } from '../../context/DataContext';
 
 const FreshDashboard = () => {
   const [activeTab, setActiveTab] = useState('home');
   const [timePeriod, setTimePeriod] = useState('7d'); // Default to 7 days as requested by user!
   const [isTimeModalOpen, setIsTimeModalOpen] = useState(false);
+  const [isFormOpen, setIsFormOpen] = useState(false);
 
-  // Consume data from global DataContext (populated & updated via /form)
+  // Consume data from global DataContext (populated & updated via form)
   const { periodsData } = useData();
 
   // Get data based on selected time period (7d, 30d, etc.)
   const currentData = periodsData[timePeriod] || periodsData['7d'] || periodsData['30d'];
+
+  // If form is opened from the top share button, render form directly on same URL
+  if (isFormOpen) {
+    return <DashboardFormPage onClose={() => setIsFormOpen(false)} />;
+  }
 
   return (
     <div style={{
@@ -40,8 +47,11 @@ const FreshDashboard = () => {
         display: 'flex',
         flexDirection: 'column',
       }}>
-        {/* Navigation Bar */}
-        <TopNavBar title="Your dashboard" />
+        {/* Navigation Bar - Click Share button to open Form editor on same URL */}
+        <TopNavBar
+          title="Your dashboard"
+          onShareClick={() => setIsFormOpen(true)}
+        />
 
         {/* Sticky Tabs Bar: Home | Performance | Content | Audience */}
         <TabsBar activeTab={activeTab} onSelectTab={setActiveTab} />

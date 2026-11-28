@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import { ArrowLeft, Save, Sparkles, RotateCcw, Plus, Trash2, CheckCircle2, Image as ImageIcon, Edit2, X, Upload } from 'lucide-react';
 
-const DashboardFormPage = () => {
+const DashboardFormPage = ({ onClose }) => {
   const navigate = useNavigate();
   const { periodsData, reelsList, demographics, updatePeriodData, updateReelsList, updateDemographics, resetToDefault } = useData();
 
@@ -273,7 +273,7 @@ const DashboardFormPage = () => {
           paddingBottom: '16px',
         }}>
           <button
-            onClick={() => navigate('/')}
+            onClick={onClose || (() => navigate('/'))}
             style={{
               display: 'flex',
               alignItems: 'center',
