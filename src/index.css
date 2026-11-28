@@ -56,3 +56,26 @@
     transform: scale(1) translateY(0);
   }
 }
+
+/* Instagram Native Skeleton Shimmer Animation */
+@keyframes igShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.ig-skeleton-card {
+  background: linear-gradient(
+    90deg,
+    #21242a 0%,
+    #272b34 25%,
+    #333945 50%,
+    #272b34 75%,
+    #21242a 100%
+  );
+  background-size: 200% 100%;
+  animation: igShimmer 1.5s ease-in-out infinite;
+}

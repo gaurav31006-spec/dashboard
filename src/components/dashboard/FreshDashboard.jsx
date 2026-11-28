@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import TopNavBar from './TopNavBar';
 import TabsBar from './TabsBar';
@@ -15,6 +15,49 @@ const FreshDashboard = () => {
   const [timePeriod, setTimePeriod] = useState('7d'); // Default to 7 days as requested by user!
   const [isTimeModalOpen, setIsTimeModalOpen] = useState(false);
   const [isFormOpen, setIsFormOpen] = useState(false);
+
+  // Native Instagram Loading Animation State matching video
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [isToolsLoading, setIsToolsLoading] = useState(true);
+  const [isPeriodLoading, setIsPeriodLoading] = useState(false);
+
+  // Trigger full initial loading animation on mount or reload
+  const triggerFullReload = () => {
+    setIsInitialLoading(true);
+    setIsToolsLoading(true);
+
+    // Summary cards shimmer and load first at ~650ms (matching video frames)
+    const t1 = setTimeout(() => {
+      setIsInitialLoading(false);
+    }, 650);
+
+    // Tools grid cards load staggered at ~950ms (matching video frames)
+    const t2 = setTimeout(() => {
+      setIsToolsLoading(false);
+    }, 950);
+
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  };
+
+  useEffect(() => {
+    const cleanup = triggerFullReload();
+    return cleanup;
+  }, []);
+
+  // Handle switching time period with native Instagram skeleton shimmer
+  const handleSelectPeriod = (newPeriod) => {
+    if (newPeriod === timePeriod) return;
+    setIsPeriodLoading(true);
+    setTimeout(() => {
+      setTimePeriod(newPeriod);
+      setTimeout(() => {
+        setIsPeriodLoading(false);
+      }, 100);
+    }, 480);
+  };
 
   // Consume data from global DataContext (populated & updated via form)
   const { periodsData } = useData();
@@ -47,9 +90,10 @@ const FreshDashboard = () => {
         display: 'flex',
         flexDirection: 'column',
       }}>
-        {/* Navigation Bar - Click Share button to open Form editor on same URL */}
+        {/* Navigation Bar - Click Share button to open Form editor on same URL, Click Back to replay animation */}
         <TopNavBar
           title="Your dashboard"
+          onBack={triggerFullReload}
           onShareClick={() => setIsFormOpen(true)}
         />
 
@@ -71,8 +115,10 @@ const FreshDashboard = () => {
                   data={currentData}
                   timePeriod={timePeriod}
                   onOpenTimePeriodModal={() => setIsTimeModalOpen(true)}
-                  onSelectPeriod={setTimePeriod}
+                  onSelectPeriod={handleSelectPeriod}
                   onNavigateTab={setActiveTab}
+                  isLoadingSummary={isInitialLoading || isPeriodLoading}
+                  isLoadingTools={isToolsLoading}
                 />
               )}
 
@@ -81,7 +127,8 @@ const FreshDashboard = () => {
                   data={currentData}
                   timePeriod={timePeriod}
                   onOpenTimePeriodModal={() => setIsTimeModalOpen(true)}
-                  onSelectPeriod={setTimePeriod}
+                  onSelectPeriod={handleSelectPeriod}
+                  isLoading={isPeriodLoading}
                 />
               )}
 
@@ -98,7 +145,7 @@ const FreshDashboard = () => {
                   data={currentData}
                   timePeriod={timePeriod}
                   onOpenTimePeriodModal={() => setIsTimeModalOpen(true)}
-                  onSelectPeriod={setTimePeriod}
+                  onSelectPeriod={handleSelectPeriod}
                 />
               )}
             </motion.div>
@@ -118,7 +165,7 @@ const FreshDashboard = () => {
         isOpen={isTimeModalOpen}
         onClose={() => setIsTimeModalOpen(false)}
         selectedPeriod={timePeriod}
-        onSelectPeriod={setTimePeriod}
+        onSelectPeriod={handleSelectPeriod}
       />
     </div>
   );

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { ChevronDown, Info, User, ExternalLink, Store, Heart, MessageCircle, Repeat2, Upload, Bookmark, Reply } from 'lucide-react';
 
-const PerformanceTab = ({ data, timePeriod, onOpenTimePeriodModal, onSelectPeriod }) => {
+const PerformanceTab = ({ data, timePeriod, onOpenTimePeriodModal, onSelectPeriod, isLoading }) => {
   const [selectedMetricId, setSelectedMetricId] = useState('views');
   const [activeInteractionFilter, setActiveInteractionFilter] = useState('All');
   const [activeTooltip, setActiveTooltip] = useState(null);
@@ -128,181 +128,219 @@ const PerformanceTab = ({ data, timePeriod, onOpenTimePeriodModal, onSelectPerio
       </div>
 
       {/* Horizontally Scrollable Metric Cards */}
-      <div style={{
-        display: 'flex',
-        gap: '8px',
-        overflowX: 'auto',
-        paddingBottom: '6px',
-        marginBottom: '14px',
-        scrollbarWidth: 'none',
-        msOverflowStyle: 'none',
-      }}>
-        {performanceCards.map((card) => {
-          const isSelected = selectedMetricId === card.id;
-          return (
+      {isLoading ? (
+        <div style={{
+          display: 'flex',
+          gap: '8px',
+          overflowX: 'auto',
+          paddingBottom: '6px',
+          marginBottom: '14px',
+          scrollbarWidth: 'none',
+        }}>
+          {[...Array(4)].map((_, i) => (
             <div
-              key={card.id}
-              onClick={() => setSelectedMetricId(card.id)}
+              key={i}
+              className="ig-skeleton-card"
               style={{
                 minWidth: '138px',
-                backgroundColor: '#21242a',
+                height: '74px',
                 borderRadius: '14px',
-                padding: '11px 12px',
-                cursor: 'pointer',
-                border: isSelected ? '1.8px solid #ffffff' : '1px solid rgba(255, 255, 255, 0.05)',
-                transition: 'all 0.15s ease',
+                border: '1px solid rgba(255, 255, 255, 0.04)',
                 flexShrink: 0,
               }}
-            >
-              <div style={{ fontSize: '11.5px', color: '#94a3b8', fontWeight: '500', marginBottom: '3px' }}>
-                {card.title}
+            />
+          ))}
+        </div>
+      ) : (
+        <div style={{
+          display: 'flex',
+          gap: '8px',
+          overflowX: 'auto',
+          paddingBottom: '6px',
+          marginBottom: '14px',
+          scrollbarWidth: 'none',
+          msOverflowStyle: 'none',
+        }}>
+          {performanceCards.map((card) => {
+            const isSelected = selectedMetricId === card.id;
+            return (
+              <div
+                key={card.id}
+                onClick={() => setSelectedMetricId(card.id)}
+                style={{
+                  minWidth: '138px',
+                  backgroundColor: '#21242a',
+                  borderRadius: '14px',
+                  padding: '11px 12px',
+                  cursor: 'pointer',
+                  border: isSelected ? '1.8px solid #ffffff' : '1px solid rgba(255, 255, 255, 0.05)',
+                  transition: 'all 0.15s ease',
+                  flexShrink: 0,
+                }}
+              >
+                <div style={{ fontSize: '11.5px', color: '#94a3b8', fontWeight: '500', marginBottom: '3px' }}>
+                  {card.title}
+                </div>
+                <div style={{ fontSize: '18px', fontWeight: '700', color: '#ffffff', letterSpacing: '-0.3px' }}>
+                  {card.value}
+                </div>
+                {card.change && (
+                  <div style={{ fontSize: '10.5px', color: '#22c55e', fontWeight: '600', marginTop: '2px' }}>
+                    {card.change} {card.vs}
+                  </div>
+                )}
               </div>
-              <div style={{ fontSize: '18px', fontWeight: '700', color: '#ffffff', letterSpacing: '-0.3px' }}>
-                {card.value}
-              </div>
-              {card.change && (
-                <div style={{ fontSize: '10.5px', color: '#22c55e', fontWeight: '600', marginTop: '2px' }}>
-                  {card.change} {card.vs}
+            );
+          })}
+        </div>
+      )}
+
+      {/* Open Analytics Chart directly on pure black background */}
+      {isLoading ? (
+        <div
+          className="ig-skeleton-card"
+          style={{
+            width: '100%',
+            height: '168px',
+            borderRadius: '16px',
+            border: '1px solid rgba(255, 255, 255, 0.04)',
+            marginBottom: '16px',
+          }}
+        />
+      ) : (
+        <div style={{
+          padding: '6px 0 12px',
+          marginBottom: '16px',
+        }}>
+          {/* Chart Y-Axis and Canvas Container */}
+          <div style={{ display: 'flex', height: '142px', position: 'relative' }}>
+            {/* Y-Axis Labels */}
+            <div style={{
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              fontSize: '10px',
+              color: '#64748b',
+              paddingRight: '10px',
+              minWidth: '38px',
+              textAlign: 'right',
+              fontWeight: '500',
+            }}>
+              <span>{viewsChart.maxTick}</span>
+              <span>{viewsChart.midTick}</span>
+              <span>{viewsChart.minTick}</span>
+            </div>
+
+            {/* SVG Chart */}
+            <div style={{ flex: 1, position: 'relative' }}>
+              {/* Horizontal Grid lines */}
+              <div style={{ position: 'absolute', top: '8px', left: 0, right: 0, height: '1px', backgroundColor: '#232630' }} />
+              <div style={{ position: 'absolute', top: '50%', left: 0, right: 0, height: '1px', backgroundColor: '#232630' }} />
+              <div style={{ position: 'absolute', bottom: '10px', left: 0, right: 0, height: '1px', backgroundColor: '#232630' }} />
+
+              <svg
+                viewBox={`0 0 ${svgWidth} ${svgHeight}`}
+                preserveAspectRatio="none"
+                style={{ width: '100%', height: '100%', overflow: 'visible' }}
+                onMouseLeave={() => setActiveTooltip(null)}
+                onMouseMove={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const mouseX = e.clientX - rect.left;
+                  const ratio = Math.max(0, Math.min(1, mouseX / rect.width));
+                  const index = Math.round(ratio * (pointsCoords.length - 1));
+                  setActiveTooltip(index);
+                }}
+              >
+                {/* Optional Subtle Vertical Crosshair on Hover (No dots) */}
+                {activeTooltip !== null && pointsCoords[activeTooltip] && (
+                  <line
+                    x1={pointsCoords[activeTooltip].x}
+                    y1={8}
+                    x2={pointsCoords[activeTooltip].x}
+                    y2={svgHeight - paddingY}
+                    stroke="rgba(255, 255, 255, 0.2)"
+                    strokeWidth="1"
+                    strokeDasharray="3 3"
+                  />
+                )}
+
+                <defs>
+                  <linearGradient id="viewsAreaGradientPerf" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#d946ef" stopOpacity="0.25" />
+                    <stop offset="60%" stopColor="#d946ef" stopOpacity="0.06" />
+                    <stop offset="100%" stopColor="#d946ef" stopOpacity="0.0" />
+                  </linearGradient>
+                </defs>
+
+                {/* Soft Translucent Area Fill Under Smooth Growth Curve */}
+                {areaD && (
+                  <motion.path
+                    d={areaD}
+                    fill="url(#viewsAreaGradientPerf)"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.6, delay: 0.1 }}
+                  />
+                )}
+
+                {/* Genuine Smooth Spline Growth Curve Line */}
+                {pathD && (
+                  <motion.path
+                    d={pathD}
+                    fill="none"
+                    stroke="#d946ef"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    initial={{ pathLength: 0 }}
+                    animate={{ pathLength: 1 }}
+                    transition={{ duration: 1.0, ease: "easeOut" }}
+                  />
+                )}
+              </svg>
+
+              {/* Hover Tooltip (Clean header pill - NO DOTS on graph) */}
+              {activeTooltip !== null && pointsCoords[activeTooltip] && (
+                <div style={{
+                  position: 'absolute',
+                  top: '2px',
+                  right: '6px',
+                  backgroundColor: '#272a34',
+                  border: '1px solid #3f4452',
+                  borderRadius: '6px',
+                  padding: '3px 8px',
+                  fontSize: '10.5px',
+                  color: '#fff',
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.6)',
+                  zIndex: 10,
+                  pointerEvents: 'none',
+                }}>
+                  <span style={{ color: '#94a3b8' }}>{pointsCoords[activeTooltip].pt.date}: </span>
+                  <strong style={{ color: '#d946ef' }}>
+                    {pointsCoords[activeTooltip].pt.val.toLocaleString()} views
+                  </strong>
                 </div>
               )}
             </div>
-          );
-        })}
-      </div>
+          </div>
 
-      {/* Open Analytics Chart directly on pure black background */}
-      <div style={{
-        padding: '6px 0 12px',
-        marginBottom: '16px',
-      }}>
-        {/* Chart Y-Axis and Canvas Container */}
-        <div style={{ display: 'flex', height: '142px', position: 'relative' }}>
-          {/* Y-Axis Labels */}
+          {/* X-Axis Labels */}
           <div style={{
             display: 'flex',
-            flexDirection: 'column',
             justifyContent: 'space-between',
-            fontSize: '10px',
-            color: '#64748b',
-            paddingRight: '10px',
-            minWidth: '38px',
-            textAlign: 'right',
+            fontSize: '10.5px',
+            color: '#94a3b8',
+            marginTop: '8px',
+            paddingLeft: '44px',
+            paddingRight: '4px',
             fontWeight: '500',
           }}>
-            <span>{viewsChart.maxTick}</span>
-            <span>{viewsChart.midTick}</span>
-            <span>{viewsChart.minTick}</span>
-          </div>
-
-          {/* SVG Chart */}
-          <div style={{ flex: 1, position: 'relative' }}>
-            {/* Horizontal Grid lines */}
-            <div style={{ position: 'absolute', top: '8px', left: 0, right: 0, height: '1px', backgroundColor: '#232630' }} />
-            <div style={{ position: 'absolute', top: '50%', left: 0, right: 0, height: '1px', backgroundColor: '#232630' }} />
-            <div style={{ position: 'absolute', bottom: '10px', left: 0, right: 0, height: '1px', backgroundColor: '#232630' }} />
-
-            <svg
-              viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-              preserveAspectRatio="none"
-              style={{ width: '100%', height: '100%', overflow: 'visible' }}
-              onMouseLeave={() => setActiveTooltip(null)}
-              onMouseMove={(e) => {
-                const rect = e.currentTarget.getBoundingClientRect();
-                const mouseX = e.clientX - rect.left;
-                const ratio = Math.max(0, Math.min(1, mouseX / rect.width));
-                const index = Math.round(ratio * (pointsCoords.length - 1));
-                setActiveTooltip(index);
-              }}
-            >
-              {/* Optional Subtle Vertical Crosshair on Hover (No dots) */}
-              {activeTooltip !== null && pointsCoords[activeTooltip] && (
-                <line
-                  x1={pointsCoords[activeTooltip].x}
-                  y1={8}
-                  x2={pointsCoords[activeTooltip].x}
-                  y2={svgHeight - paddingY}
-                  stroke="rgba(255, 255, 255, 0.2)"
-                  strokeWidth="1"
-                  strokeDasharray="3 3"
-                />
-              )}
-
-              <defs>
-                <linearGradient id="viewsAreaGradientPerf" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#d946ef" stopOpacity="0.25" />
-                  <stop offset="60%" stopColor="#d946ef" stopOpacity="0.06" />
-                  <stop offset="100%" stopColor="#d946ef" stopOpacity="0.0" />
-                </linearGradient>
-              </defs>
-
-              {/* Soft Translucent Area Fill Under Smooth Growth Curve */}
-              {areaD && (
-                <motion.path
-                  d={areaD}
-                  fill="url(#viewsAreaGradientPerf)"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ duration: 0.6, delay: 0.1 }}
-                />
-              )}
-
-              {/* Genuine Smooth Spline Growth Curve Line */}
-              {pathD && (
-                <motion.path
-                  d={pathD}
-                  fill="none"
-                  stroke="#d946ef"
-                  strokeWidth="2.4"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  initial={{ pathLength: 0 }}
-                  animate={{ pathLength: 1 }}
-                  transition={{ duration: 1.0, ease: "easeOut" }}
-                />
-              )}
-            </svg>
-
-            {/* Hover Tooltip (Clean header pill - NO DOTS on graph) */}
-            {activeTooltip !== null && pointsCoords[activeTooltip] && (
-              <div style={{
-                position: 'absolute',
-                top: '2px',
-                right: '6px',
-                backgroundColor: '#272a34',
-                border: '1px solid #3f4452',
-                borderRadius: '6px',
-                padding: '3px 8px',
-                fontSize: '10.5px',
-                color: '#fff',
-                boxShadow: '0 4px 12px rgba(0,0,0,0.6)',
-                zIndex: 10,
-                pointerEvents: 'none',
-              }}>
-                <span style={{ color: '#94a3b8' }}>{pointsCoords[activeTooltip].pt.date}: </span>
-                <strong style={{ color: '#d946ef' }}>
-                  {pointsCoords[activeTooltip].pt.val.toLocaleString()} views
-                </strong>
-              </div>
-            )}
+            {viewsChart.labels.map(l => (
+              <span key={l}>{l}</span>
+            ))}
           </div>
         </div>
-
-        {/* X-Axis Labels */}
-        <div style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          fontSize: '10.5px',
-          color: '#94a3b8',
-          marginTop: '8px',
-          paddingLeft: '44px',
-          paddingRight: '4px',
-          fontWeight: '500',
-        }}>
-          {viewsChart.labels.map(l => (
-            <span key={l}>{l}</span>
-          ))}
-        </div>
-      </div>
+      )}
 
       {/* Authentic Instagram Section Divider (Full-Width) matching Image 5 */}
       <div style={{
