@@ -1,13 +1,54 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { ChevronDown, Heart, MessageCircle, Send, Play, Repeat2, Bookmark, Reply, Upload } from 'lucide-react';
+import { ChevronDown, Heart, Play } from 'lucide-react';
 import { useData } from '../../context/DataContext';
+import { contentReelsList as defaultReelsList } from '../../data/instagramDashboardData';
+
+// 1:1 Instagram Direct / Share Icon matching reference screenshot media_1795922195370_179c5cae.jpg
+const IgShareIcon = ({ size = 11.5, color = '#8e8e93' }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke={color}
+    strokeWidth="1.9"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <polygon points="3 4 21 4 12 21 3 4" />
+    <line x1="12" y1="12" x2="12" y2="21" />
+    <line x1="12" y1="12" x2="21" y2="4" />
+  </svg>
+);
+
+// 1:1 Instagram Comment Bubble Icon matching reference screenshot media_1795922195370_179c5cae.jpg
+const IgCommentIcon = ({ size = 11.5, color = '#8e8e93' }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke={color}
+    strokeWidth="1.9"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    style={{ transform: 'scaleX(-1)' }}
+  >
+    <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
+  </svg>
+);
 
 const ContentTab = ({ data, timePeriod, onOpenTimePeriodModal }) => {
   const [activeFilter, setActiveFilter] = useState('Latest');
   const [selectedContentType, setSelectedContentType] = useState('All content');
 
   const { reelsList } = useData();
+
+  // Guarantee latest non-zero values even if browser had old cached localStorage
+  const effectiveReels = (reelsList && reelsList.length > 0 && reelsList[0]?.shares > 0)
+    ? reelsList
+    : defaultReelsList;
 
   // Filter chips including Reposts, Shares, Saves, Replies matching media_1795885967598_d60124f0.jpg
   const filterChips = [
@@ -24,7 +65,7 @@ const ContentTab = ({ data, timePeriod, onOpenTimePeriodModal }) => {
   ];
 
   // Sort items according to active filter
-  const items = [...(reelsList || [])].sort((a, b) => {
+  const items = [...effectiveReels].sort((a, b) => {
     if (activeFilter === 'Views') return (b.viewsRaw || 0) - (a.viewsRaw || 0);
     if (activeFilter === 'Likes') return (b.likes || 0) - (a.likes || 0);
     if (activeFilter === 'Comments') return (b.comments || 0) - (a.comments || 0);
@@ -129,16 +170,18 @@ const ContentTab = ({ data, timePeriod, onOpenTimePeriodModal }) => {
         })}
       </div>
 
-      {/* Feed List of Reels with Compact Spacing */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+      {/* Feed List of Reels with Compact Spacing matching reference image */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
         {items.map((item, index) => {
           const rightMetric = getRightMetric(item);
+          const needsOverlayPlayBadge = !item.image || (item.image && item.image.startsWith('data:'));
+
           return (
             <motion.div
               key={item.id}
-              initial={{ opacity: 0, y: 6 }}
+              initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.2, delay: Math.min(index * 0.025, 0.3) }}
+              transition={{ duration: 0.18, delay: Math.min(index * 0.02, 0.25) }}
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -148,17 +191,17 @@ const ContentTab = ({ data, timePeriod, onOpenTimePeriodModal }) => {
                 cursor: 'pointer',
               }}
             >
-              {/* Left Thumbnail with Video Play Badge matching media_1795887133917_1a8ac3e4.jpg */}
+              {/* Left Thumbnail (Compact 38x54px matching reference image 1:1) */}
               <div style={{
-                width: '48px',
-                height: '72px',
-                borderRadius: '6px',
+                width: '38px',
+                height: '54px',
+                borderRadius: '5px',
                 backgroundColor: item.thumbnailBg || '#1e1c24',
                 position: 'relative',
                 overflow: 'hidden',
                 flexShrink: 0,
-                boxShadow: '0 2px 8px rgba(0,0,0,0.4)',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
+                boxShadow: '0 1px 4px rgba(0,0,0,0.5)',
+                border: '1px solid rgba(255, 255, 255, 0.06)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -179,9 +222,9 @@ const ContentTab = ({ data, timePeriod, onOpenTimePeriodModal }) => {
 
                     {/* Silhouette Graphic */}
                     <div style={{
-                      width: '24px',
-                      height: '32px',
-                      borderRadius: '5px',
+                      width: '20px',
+                      height: '26px',
+                      borderRadius: '4px',
                       backgroundColor: 'rgba(255,255,255,0.08)',
                       display: 'flex',
                       flexDirection: 'column',
@@ -189,50 +232,55 @@ const ContentTab = ({ data, timePeriod, onOpenTimePeriodModal }) => {
                       justifyContent: 'center',
                       zIndex: 1,
                     }}>
-                      <div style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: '#94a3b8', marginBottom: '2px' }} />
-                      <div style={{ width: '15px', height: '13px', borderRadius: '3px', backgroundColor: '#64748b' }} />
+                      <div style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: '#94a3b8', marginBottom: '2px' }} />
+                      <div style={{ width: '12px', height: '10px', borderRadius: '2.5px', backgroundColor: '#64748b' }} />
                     </div>
                   </>
                 )}
 
-                {/* Instagram Native White Play Badge with Black Play Icon */}
-                <div style={{
-                  position: 'absolute',
-                  bottom: '3px',
-                  right: '3px',
-                  width: '14px',
-                  height: '14px',
-                  borderRadius: '3.5px',
-                  backgroundColor: '#ffffff',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  zIndex: 2,
-                  boxShadow: '0 1px 4px rgba(0,0,0,0.6)',
-                }}>
-                  <Play size={8} fill="#000000" color="#000000" style={{ marginLeft: '1px' }} />
-                </div>
+                {/* Instagram Native White Play Badge (rendered if custom upload or fallback) */}
+                {needsOverlayPlayBadge && (
+                  <div style={{
+                    position: 'absolute',
+                    bottom: '2.5px',
+                    right: '2.5px',
+                    width: '12px',
+                    height: '12px',
+                    borderRadius: '3px',
+                    backgroundColor: '#ffffff',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    zIndex: 2,
+                    boxShadow: '0 1px 3px rgba(0,0,0,0.6)',
+                  }}>
+                    <Play size={7} fill="#000000" color="#000000" style={{ marginLeft: '1px' }} />
+                  </div>
+                )}
               </div>
 
               {/* Middle Content Details */}
               <div style={{ flex: 1, minWidth: 0 }}>
-                {/* Title and Timestamp in same row */}
+                {/* Caption and Timing strictly on ONE single line */}
                 <div style={{
                   display: 'flex',
-                  alignItems: 'baseline',
-                  gap: '6px',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '8px',
                   marginBottom: '4px',
                   minWidth: 0,
                 }}>
                   <span style={{
-                    fontSize: '12.5px',
-                    fontWeight: '600',
+                    fontSize: '11.8px',
+                    fontWeight: '400',
                     color: '#ffffff',
                     whiteSpace: 'nowrap',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
-                    lineHeight: 1.3,
+                    lineHeight: 1.25,
+                    minWidth: 0,
                     flex: 1,
+                    letterSpacing: '-0.1px',
                   }}>
                     {item.title}
                   </span>
@@ -241,31 +289,35 @@ const ContentTab = ({ data, timePeriod, onOpenTimePeriodModal }) => {
                     color: '#8e8e93',
                     flexShrink: 0,
                     fontWeight: '400',
+                    whiteSpace: 'nowrap',
+                    textAlign: 'right',
+                    minWidth: '26px',
                   }}>
                     {item.timeAgo}
                   </span>
                 </div>
 
-                {/* Instagram Interactions Row: Heart, Comment, Share (Paper Airplane) */}
+                {/* Instagram Interactions Row: Heart, Comment, Share (1:1 from reference photo) */}
                 <div style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '10px',
+                  gap: '11px',
                   fontSize: '11px',
-                  color: '#94a3b8',
+                  color: '#8e8e93',
+                  lineHeight: 1,
                 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                    <Heart size={11.5} color="#94a3b8" />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '3.5px' }}>
+                    <Heart size={11.5} color="#8e8e93" strokeWidth={1.8} />
                     <span>{item.likes}</span>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                    <MessageCircle size={11.5} color="#94a3b8" />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '3.5px' }}>
+                    <IgCommentIcon size={11.5} color="#8e8e93" />
                     <span>{item.comments ?? 0}</span>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                    <Send size={11.5} color="#94a3b8" />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '3.5px' }}>
+                    <IgShareIcon size={11.5} color="#8e8e93" />
                     <span>{item.shares ?? 0}</span>
                   </div>
                 </div>
@@ -276,13 +328,13 @@ const ContentTab = ({ data, timePeriod, onOpenTimePeriodModal }) => {
                 textAlign: 'right',
                 flexShrink: 0,
                 paddingLeft: '10px',
-                minWidth: '48px',
+                minWidth: '44px',
               }}>
                 <div style={{
-                  fontSize: '14px',
+                  fontSize: '13.5px',
                   fontWeight: '700',
                   color: '#ffffff',
-                  letterSpacing: '-0.3px',
+                  letterSpacing: '-0.2px',
                   lineHeight: 1.2,
                 }}>
                   {rightMetric.value}
@@ -290,7 +342,7 @@ const ContentTab = ({ data, timePeriod, onOpenTimePeriodModal }) => {
                 <div style={{
                   fontSize: '10.5px',
                   color: '#8e8e93',
-                  fontWeight: '500',
+                  fontWeight: '400',
                   marginTop: '1px',
                 }}>
                   {rightMetric.label}

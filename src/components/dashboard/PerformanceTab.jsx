@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { ChevronDown, Info, User, ExternalLink, Store, Heart, MessageCircle, Repeat2, Upload, Bookmark, Reply } from 'lucide-react';
+import { parseViewsInput, getCleanCeilingTick } from '../../context/DataContext';
 
 const PerformanceTab = ({ data, timePeriod, onOpenTimePeriodModal, onSelectPeriod, isLoading }) => {
   const [selectedMetricId, setSelectedMetricId] = useState('views');
@@ -9,8 +10,27 @@ const PerformanceTab = ({ data, timePeriod, onOpenTimePeriodModal, onSelectPerio
 
   const { performanceCards, viewsChart, viewsByContentType, interactionsByContentType, profileActivity } = data;
 
+  // Helper to format tick labels into compact K/M values
+  const formatTickVal = (val) => {
+    if (!val || isNaN(val)) return '0';
+    if (val >= 1000000) return (val / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+    if (val >= 1000) return (val / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
+    return String(Math.round(val));
+  };
+
+  // Determine current period views value (e.g. 560K or 564,009)
+  const currentViewsVal = parseViewsInput(data.summary?.views) || 564009;
+
+  // Upper limit rounded up to clean ceiling (e.g. 560k -> 600k)
+  const ceilingUpperLimit = getCleanCeilingTick(currentViewsVal);
+
+  // Graph Y-axis limits dynamically matching the ceiling
+  const displayMaxTick = viewsChart?.customMaxTick || formatTickVal(ceilingUpperLimit);
+  const displayMidTick = viewsChart?.customMidTick || formatTickVal(ceilingUpperLimit / 2);
+  const displayMinTick = '0';
+
   const chartPoints = viewsChart.points || [];
-  const maxVal = Math.max(...chartPoints.map(p => p.val), 1);
+  const currentMaxVal = Math.max(...chartPoints.map(p => p.val), 1);
 
   // Interaction filter chips matching media_1795885967598_d60124f0.jpg
   const interactionChips = [
@@ -33,9 +53,12 @@ const PerformanceTab = ({ data, timePeriod, onOpenTimePeriodModal, onSelectPerio
   const pointsCoords = chartPoints.map((pt, i) => {
     const total = Math.max(chartPoints.length - 1, 1);
     const x = paddingX + (i / total) * (svgWidth - 2 * paddingX);
-    const yRatio = pt.val / maxVal;
+    // Peak approaches current views value relative to the ceiling upper limit
+    const normalizedVal = (pt.val / currentMaxVal) * (currentViewsVal * 0.98);
+    const yRatio = Math.min(normalizedVal / ceilingUpperLimit, 0.96);
     const y = (svgHeight - paddingY) - yRatio * (svgHeight - 2 * paddingY);
-    return { x, y, pt, i };
+    const displayVal = Math.round((pt.val / currentMaxVal) * currentViewsVal);
+    return { x, y, pt: { ...pt, displayVal }, i };
   });
 
   const getMonotoneSplinePath = (points) => {
@@ -214,21 +237,22 @@ const PerformanceTab = ({ data, timePeriod, onOpenTimePeriodModal, onSelectPerio
         }}>
           {/* Chart Y-Axis and Canvas Container */}
           <div style={{ display: 'flex', height: '142px', position: 'relative' }}>
-            {/* Y-Axis Labels */}
+            {/* Y-Axis Labels matching user views limit */}
             <div style={{
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
-              fontSize: '10px',
-              color: '#64748b',
-              paddingRight: '10px',
-              minWidth: '38px',
+              fontSize: '11px',
+              color: '#8e8e93',
+              paddingRight: '12px',
+              minWidth: '42px',
               textAlign: 'right',
               fontWeight: '500',
+              userSelect: 'none',
             }}>
-              <span>{viewsChart.maxTick}</span>
-              <span>{viewsChart.midTick}</span>
-              <span>{viewsChart.minTick}</span>
+              <span>{displayMaxTick}</span>
+              <span>{displayMidTick}</span>
+              <span>{displayMinTick}</span>
             </div>
 
             {/* SVG Chart */}
@@ -317,7 +341,7 @@ const PerformanceTab = ({ data, timePeriod, onOpenTimePeriodModal, onSelectPerio
                 }}>
                   <span style={{ color: '#94a3b8' }}>{pointsCoords[activeTooltip].pt.date}: </span>
                   <strong style={{ color: '#d946ef' }}>
-                    {pointsCoords[activeTooltip].pt.val.toLocaleString()} views
+                    {(pointsCoords[activeTooltip].pt.displayVal || pointsCoords[activeTooltip].pt.val).toLocaleString()} views
                   </strong>
                 </div>
               )}

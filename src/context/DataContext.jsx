@@ -6,15 +6,76 @@ const DataContext = createContext();
 
 export const useData = () => useContext(DataContext);
 
-const STORAGE_KEY = 'insta_dashboard_custom_data_v6';
+export const parseViewsInput = (val) => {
+  if (!val) return 0;
+  const str = String(val).trim().toLowerCase();
+  if (str.endsWith('m')) {
+    const num = parseFloat(str.replace('m', ''));
+    return isNaN(num) ? 0 : Math.round(num * 1000000);
+  }
+  if (str.endsWith('k')) {
+    const num = parseFloat(str.replace('k', ''));
+    return isNaN(num) ? 0 : Math.round(num * 1000);
+  }
+  const clean = str.replace(/,/g, '');
+  return parseInt(clean, 10) || 0;
+};
+
+export const getCleanCeilingTick = (val) => {
+  if (!val || isNaN(val) || val <= 0) return 1000;
+  
+  if (val >= 1000000) {
+    const step = 500000;
+    return Math.ceil(val / step) * step;
+  }
+  
+  if (val >= 200000) {
+    // Round up to next milestone (e.g. 560K -> 600K, 696K -> 700K, 420K -> 500K)
+    const step = val >= 500000 ? 100000 : 50000;
+    return Math.ceil(val / step) * step;
+  }
+  
+  if (val >= 50000) {
+    const step = 20000;
+    return Math.ceil(val / step) * step;
+  }
+  
+  if (val >= 10000) {
+    const step = 5000;
+    return Math.ceil(val / step) * step;
+  }
+  
+  if (val >= 1000) {
+    const step = 1000;
+    return Math.ceil(val / step) * step;
+  }
+  
+  return Math.ceil(val / 100) * 100;
+};
+
+const STORAGE_KEY = 'insta_dashboard_custom_data_v11';
 
 export const DataProvider = ({ children }) => {
-  // Load saved data from localStorage or fallback to initial video-accurate defaults
+  // Load saved data from localStorage or fallback to fresh initial defaults
   const [dataState, setDataState] = useState(() => {
     try {
+      // Purge all old cache keys
+      Object.keys(localStorage).forEach((key) => {
+        if (key && key.startsWith('insta_dashboard_custom_data_') && key !== STORAGE_KEY) {
+          localStorage.removeItem(key);
+        }
+      });
+
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        if (parsed) {
+          // If saved reels have obsolete 0 shares on reel 1, force fresh initialReelsList
+          if (!parsed.reelsList || !parsed.reelsList[0] || !parsed.reelsList[0].shares) {
+            parsed.reelsList = initialReelsList;
+          }
+          return parsed;
+        }
       }
     } catch (e) {
       console.warn('Failed to load from localStorage', e);
@@ -50,47 +111,40 @@ export const DataProvider = ({ children }) => {
 
       // Recalculate performance cards & views chart if views changed
       if (updates.summary && updates.summary.views) {
-        const rawViews = parseInt(String(updates.summary.views).replace(/,/g, ''), 10) || 612715;
-        const peakVal = Math.round(rawViews * 0.25); // peak is ~25% of total views
-        const midVal = Math.round(peakVal / 2);
+        const rawViews = parseViewsInput(updates.summary.views) || 564009;
+        const upperLimit = getCleanCeilingTick(rawViews);
+        const midVal = Math.round(upperLimit / 2);
 
         const formatTick = (val) => {
-          if (val >= 1000000) return (val / 1000000).toFixed(1) + 'M';
+          if (val >= 1000000) return (val / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
           if (val >= 1000) return (val / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
           return String(val);
         };
 
         updatedPeriod.viewsChart = {
           ...existing.viewsChart,
-          maxTick: formatTick(peakVal),
+          maxTick: formatTick(upperLimit),
           midTick: formatTick(midVal),
           minTick: '0',
           points: periodId === '7d' ? [
-            { date: 'Nov 23', val: Math.round(rawViews * 0.104), label: formatTick(rawViews * 0.104) },
-            { date: 'Nov 24', val: Math.round(rawViews * 0.114), label: formatTick(rawViews * 0.114) },
-            { date: 'Nov 25', val: Math.round(rawViews * 0.127), label: formatTick(rawViews * 0.127) },
-            { date: 'Nov 26', val: Math.round(rawViews * 0.157), label: formatTick(rawViews * 0.157) },
-            { date: 'Nov 27', val: Math.round(rawViews * 0.171), label: formatTick(rawViews * 0.171) },
-            { date: 'Nov 28', val: Math.round(rawViews * 0.185), label: formatTick(rawViews * 0.185) },
-            { date: 'Nov 29', val: Math.round(rawViews * 0.142), label: formatTick(rawViews * 0.142) },
+            { date: 'Nov 23', val: Math.round(rawViews * 0.45), label: formatTick(rawViews * 0.45) },
+            { date: 'Nov 24', val: Math.round(rawViews * 0.52), label: formatTick(rawViews * 0.52) },
+            { date: 'Nov 25', val: Math.round(rawViews * 0.61), label: formatTick(rawViews * 0.61) },
+            { date: 'Nov 26', val: Math.round(rawViews * 0.74), label: formatTick(rawViews * 0.74) },
+            { date: 'Nov 27', val: Math.round(rawViews * 0.82), label: formatTick(rawViews * 0.82) },
+            { date: 'Nov 28', val: Math.round(rawViews * 0.95), label: formatTick(rawViews * 0.95) },
+            { date: 'Nov 29', val: Math.round(rawViews * 0.76), label: formatTick(rawViews * 0.76) },
           ] : [
-            { date: 'Oct 31', val: Math.round(rawViews * 0.011) },
-            { date: 'Nov 02', val: Math.round(rawViews * 0.013) },
-            { date: 'Nov 04', val: Math.round(rawViews * 0.016) },
-            { date: 'Nov 06', val: Math.round(rawViews * 0.015) },
-            { date: 'Nov 08', val: Math.round(rawViews * 0.020) },
-            { date: 'Nov 10', val: Math.round(rawViews * 0.023) },
-            { date: 'Nov 12', val: Math.round(rawViews * 0.021) },
-            { date: 'Nov 14', val: Math.round(rawViews * 0.026) },
-            { date: 'Nov 16', val: Math.round(rawViews * 0.032) },
-            { date: 'Nov 18', val: Math.round(rawViews * 0.038) },
-            { date: 'Nov 20', val: Math.round(rawViews * 0.035) },
-            { date: 'Nov 22', val: Math.round(rawViews * 0.045) },
-            { date: 'Nov 24', val: Math.round(rawViews * 0.055) },
-            { date: 'Nov 26', val: Math.round(rawViews * 0.076) },
-            { date: 'Nov 27', val: Math.round(rawViews * 0.098) },
-            { date: 'Nov 28', val: Math.round(rawViews * 0.118) },
-            { date: 'Nov 29', val: Math.round(rawViews * 0.103) },
+            { date: 'Oct 31', val: Math.round(rawViews * 0.08) },
+            { date: 'Nov 04', val: Math.round(rawViews * 0.12) },
+            { date: 'Nov 08', val: Math.round(rawViews * 0.18) },
+            { date: 'Nov 12', val: Math.round(rawViews * 0.25) },
+            { date: 'Nov 16', val: Math.round(rawViews * 0.38) },
+            { date: 'Nov 20', val: Math.round(rawViews * 0.52) },
+            { date: 'Nov 24', val: Math.round(rawViews * 0.72) },
+            { date: 'Nov 27', val: Math.round(rawViews * 0.88) },
+            { date: 'Nov 28', val: Math.round(rawViews * 0.96) },
+            { date: 'Nov 29', val: Math.round(rawViews * 0.82) },
           ]
         };
       }
