@@ -93,6 +93,12 @@ const DashboardFormPage = ({ onClose }) => {
         { id: 'nonFollowerViews', title: 'Non-follower views', value: formData.nonFollowerViews, change: '+216,060%', vs: currentPeriodData.vsLabel },
         { id: 'followers', title: 'Followers', value: formData.followers, change: formData.followersChange, vs: currentPeriodData.vsLabel },
       ],
+      audienceCards: [
+        { id: 'followers', title: 'Followers', value: formData.followers, change: formData.followersChange, vs: currentPeriodData.vsLabel },
+        { id: 'netFollowers', title: 'Net followers', value: formData.netFollowers, change: '', vs: '' },
+        { id: 'follows', title: 'Follows', value: currentPeriodData.audienceCards?.find(c => c.id === 'follows')?.value || '+380', change: '', vs: '' },
+        { id: 'unfollows', title: 'Unfollows', value: currentPeriodData.audienceCards?.find(c => c.id === 'unfollows')?.value || '-96', change: '', vs: '' },
+      ],
       viewsByContentType: [
         { type: 'Reels', value: formData.reelsViews, percent: 99.8, color: '#d946ef' },
         { type: 'Stories', value: formData.storiesViews, percent: 1.2, color: '#3f3f46' },

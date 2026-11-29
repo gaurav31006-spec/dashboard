@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { ChevronDown, Info } from 'lucide-react';
-import { useData } from '../../context/DataContext';
+import { useData, parseViewsInput, getFollowerCeiling } from '../../context/DataContext';
 
 const AudienceTab = ({ data, timePeriod, onOpenTimePeriodModal, onSelectPeriod }) => {
   const [selectedCardId, setSelectedCardId] = useState('followers');
@@ -12,6 +12,97 @@ const AudienceTab = ({ data, timePeriod, onOpenTimePeriodModal, onSelectPeriod }
 
   const { audienceCards, followerGrowthChart } = data;
   const daysOfWeek = ['Su', 'M', 'Tu', 'W', 'Th', 'F', 'Sa'];
+
+  // Dynamic Follower upper limit calculation
+  const followersVal = data.summary?.followers || audienceCards?.find(c => c.id === 'followers')?.value || '286';
+  const followersNum = parseViewsInput(followersVal);
+
+  const dynamicMaxLimit = getFollowerCeiling(followersNum);
+  const dynamicMidLimit = Math.round(dynamicMaxLimit / 2);
+
+  const formatFollowerTick = (val) => {
+    if (val >= 1000000) return (val / 1000000).toFixed(val % 1000000 === 0 ? 0 : 1) + 'M';
+    if (val >= 10000) return (val / 1000).toFixed(val % 1000 === 0 ? 0 : 1) + 'K';
+    return val.toLocaleString();
+  };
+
+  const displayMaxTick = formatFollowerTick(dynamicMaxLimit);
+  const displayMidTick = formatFollowerTick(dynamicMidLimit);
+  const displayMinTick = '0';
+
+  const svgWidth = 300;
+  const svgHeight = 140;
+  const paddingX = 10;
+  const paddingY = 12;
+
+  const rawPoints = followerGrowthChart?.points || [];
+  const currentMaxVal = Math.max(...rawPoints.map(p => p.val || 1), 1);
+  const currentFollowersVal = followersNum > 0 ? followersNum : currentMaxVal;
+
+  const pointsCoords = rawPoints.map((pt, i) => {
+    const x = paddingX + (i / (rawPoints.length - 1 || 1)) * (svgWidth - 2 * paddingX);
+    // Proportionally scale points so curve smoothly reaches user's followers count
+    const scaledVal = Math.round((pt.val / currentMaxVal) * currentFollowersVal);
+    const normalizedVal = Math.min(scaledVal, dynamicMaxLimit);
+    const ratio = normalizedVal / dynamicMaxLimit;
+    const y = (svgHeight - paddingY) - ratio * (svgHeight - 2 * paddingY);
+    return { x, y };
+  });
+
+  const getMonotoneSplinePath = (points) => {
+    const n = points.length;
+    if (n === 0) return '';
+    if (n === 1) return `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+    if (n === 2) {
+      return `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)} L ${points[1].x.toFixed(1)} ${points[1].y.toFixed(1)}`;
+    }
+
+    const dx = new Float64Array(n - 1);
+    const dy = new Float64Array(n - 1);
+    const m = new Float64Array(n - 1);
+
+    for (let i = 0; i < n - 1; i++) {
+      dx[i] = points[i + 1].x - points[i].x;
+      dy[i] = points[i + 1].y - points[i].y;
+      m[i] = dx[i] !== 0 ? dy[i] / dx[i] : 0;
+    }
+
+    const tangents = new Float64Array(n);
+    tangents[0] = m[0];
+    tangents[n - 1] = m[n - 2];
+
+    for (let i = 1; i < n - 1; i++) {
+      const mPrev = m[i - 1];
+      const mNext = m[i];
+      if (mPrev * mNext <= 0) {
+        tangents[i] = 0;
+      } else {
+        const dxPrev = dx[i - 1];
+        const dxNext = dx[i];
+        const common = dxPrev + dxNext;
+        tangents[i] = (3 * common) / ((common + dxNext) / mPrev + (common + dxPrev) / mNext);
+      }
+    }
+
+    let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+    for (let i = 0; i < n - 1; i++) {
+      const p1 = points[i];
+      const p2 = points[i + 1];
+      const h = dx[i];
+      const cp1x = p1.x + h / 3;
+      const cp1y = p1.y + (tangents[i] * h) / 3;
+      const cp2x = p2.x - h / 3;
+      const cp2y = p2.y - (tangents[i + 1] * h) / 3;
+
+      d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+    }
+    return d;
+  };
+
+  const pathD = getMonotoneSplinePath(pointsCoords);
+  const areaD = pointsCoords.length > 0
+    ? `${pathD} L ${pointsCoords[pointsCoords.length - 1].x.toFixed(1)} ${(svgHeight - paddingY).toFixed(1)} L ${pointsCoords[0].x.toFixed(1)} ${(svgHeight - paddingY).toFixed(1)} Z`
+    : '';
 
   return (
     <div style={{ padding: '14px 16px 36px' }}>
@@ -58,6 +149,14 @@ const AudienceTab = ({ data, timePeriod, onOpenTimePeriodModal, onSelectPeriod }
       }}>
         {audienceCards.map((card) => {
           const isSelected = selectedCardId === card.id;
+          const displayValue = card.id === 'followers'
+            ? (data.summary?.followers || card.value)
+            : card.id === 'netFollowers'
+              ? (data.summary?.netFollowers || card.value)
+              : card.value;
+          const displayChange = card.id === 'followers'
+            ? (data.summary?.followersChange || card.change)
+            : card.change;
           return (
             <div
               key={card.id}
@@ -77,11 +176,11 @@ const AudienceTab = ({ data, timePeriod, onOpenTimePeriodModal, onSelectPeriod }
                 {card.title}
               </div>
               <div style={{ fontSize: '18px', fontWeight: '700', color: '#ffffff', letterSpacing: '-0.3px' }}>
-                {card.value}
+                {displayValue}
               </div>
-              {card.change && (
+              {displayChange && (
                 <div style={{ fontSize: '10.5px', color: '#22c55e', fontWeight: '600', marginTop: '2px' }}>
-                  {card.change} {card.vs}
+                  {displayChange} {card.vs}
                 </div>
               )}
             </div>
@@ -100,16 +199,16 @@ const AudienceTab = ({ data, timePeriod, onOpenTimePeriodModal, onSelectPeriod }
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between',
-            fontSize: '10px',
-            color: '#64748b',
-            paddingRight: '10px',
-            minWidth: '38px',
+            fontSize: '10.5px',
+            color: '#8e8e93',
+            paddingRight: '12px',
+            minWidth: '40px',
             textAlign: 'right',
             fontWeight: '500',
           }}>
-            <span>{followerGrowthChart.maxTick}</span>
-            <span>{followerGrowthChart.midTick || Math.round(parseInt(String(followerGrowthChart.maxTick).replace(/,/g, ''), 10) / 2)}</span>
-            <span>{followerGrowthChart.minTick}</span>
+            <span>{displayMaxTick}</span>
+            <span>{displayMidTick}</span>
+            <span>{displayMinTick}</span>
           </div>
 
           {/* SVG line with animation */}
@@ -119,7 +218,7 @@ const AudienceTab = ({ data, timePeriod, onOpenTimePeriodModal, onSelectPeriod }
             <div style={{ position: 'absolute', bottom: '10px', left: 0, right: 0, height: '1px', backgroundColor: '#232630' }} />
 
             <svg
-              viewBox="0 0 300 140"
+              viewBox={`0 0 ${svgWidth} ${svgHeight}`}
               preserveAspectRatio="none"
               style={{ width: '100%', height: '100%', overflow: 'visible' }}
             >
@@ -130,31 +229,29 @@ const AudienceTab = ({ data, timePeriod, onOpenTimePeriodModal, onSelectPeriod }
                 </linearGradient>
               </defs>
 
-              <motion.path
-                d={timePeriod === '7d'
-                  ? "M 10 126 C 30 125, 50 123, 80 120 C 110 117, 130 108, 160 85 C 190 62, 215 32, 245 14 C 265 18, 275 30, 290 38 L 290 128 L 10 128 Z"
-                  : "M 10 126 C 40 126, 80 125, 120 124 C 150 122, 175 116, 200 95 C 225 74, 245 35, 268 14 C 278 18, 284 28, 290 34 L 290 128 L 10 128 Z"
-                }
-                fill="url(#followerGradient)"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.8, delay: 0.2 }}
-              />
+              {areaD && (
+                <motion.path
+                  d={areaD}
+                  fill="url(#followerGradient)"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.8, delay: 0.2 }}
+                />
+              )}
 
-              <motion.path
-                d={timePeriod === '7d'
-                  ? "M 10 126 C 30 125, 50 123, 80 120 C 110 117, 130 108, 160 85 C 190 62, 215 32, 245 14 C 265 18, 275 30, 290 38"
-                  : "M 10 126 C 40 126, 80 125, 120 124 C 150 122, 175 116, 200 95 C 225 74, 245 35, 268 14 C 278 18, 284 28, 290 34"
-                }
-                fill="none"
-                stroke="#d946ef"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                initial={{ pathLength: 0 }}
-                animate={{ pathLength: 1 }}
-                transition={{ duration: 1.1, ease: "easeOut" }}
-              />
+              {pathD && (
+                <motion.path
+                  d={pathD}
+                  fill="none"
+                  stroke="#d946ef"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  initial={{ pathLength: 0 }}
+                  animate={{ pathLength: 1 }}
+                  transition={{ duration: 1.1, ease: "easeOut" }}
+                />
+              )}
             </svg>
           </div>
         </div>
@@ -201,15 +298,15 @@ const AudienceTab = ({ data, timePeriod, onOpenTimePeriodModal, onSelectPeriod }
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <div style={{
                   flex: 1,
-                  height: '6px',
-                  backgroundColor: '#272932',
+                  height: '6.5px',
+                  backgroundColor: '#25272d',
                   borderRadius: '9999px',
                   overflow: 'hidden'
                 }}>
                   <motion.div
                     style={{
                       height: '100%',
-                      backgroundColor: g.color,
+                      backgroundColor: g.color || (g.label === 'Women' ? '#c93acd' : '#eb83e5'),
                       borderRadius: '9999px'
                     }}
                     initial={{ width: 0 }}
@@ -238,36 +335,37 @@ const AudienceTab = ({ data, timePeriod, onOpenTimePeriodModal, onSelectPeriod }
         {/* Legend */}
         <div style={{ display: 'flex', gap: '14px', marginBottom: '14px', fontSize: '12px', color: '#a1a1aa' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#ec4899' }} />
-            <span>Women</span>
+            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#c93acd' }} />
+            <span style={{ color: '#ffffff' }}>Women</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#d946ef' }} />
-            <span>Men</span>
+            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#eb83e5' }} />
+            <span style={{ color: '#ffffff' }}>Men</span>
           </div>
         </div>
 
         {/* Age breakdown bars with animation */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
           {(demographics.ageRange || []).map((item) => (
             <div key={item.range}>
-              <div style={{ fontSize: '13px', color: '#f1f5f9', fontWeight: '500', marginBottom: '6px' }}>
+              <div style={{ fontSize: '13.5px', color: '#ffffff', fontWeight: '500', marginBottom: '6px' }}>
                 {item.range}
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                 <div style={{
                   flex: 1,
-                  height: '6px',
-                  backgroundColor: '#272932',
+                  height: '6.5px',
+                  backgroundColor: '#25272d',
                   borderRadius: '9999px',
                   display: 'flex',
-                  overflow: 'hidden'
+                  gap: (item.women > 0 && item.men > 0) ? '3px' : '0px',
                 }}>
                   {item.women > 0 && (
                     <motion.div
                       style={{
                         height: '100%',
-                        backgroundColor: '#ec4899',
+                        backgroundColor: '#c93acd',
+                        borderRadius: '9999px',
                       }}
                       initial={{ width: 0 }}
                       animate={{ width: `${item.women}%` }}
@@ -278,7 +376,8 @@ const AudienceTab = ({ data, timePeriod, onOpenTimePeriodModal, onSelectPeriod }
                     <motion.div
                       style={{
                         height: '100%',
-                        backgroundColor: '#d946ef',
+                        backgroundColor: '#eb83e5',
+                        borderRadius: '9999px',
                       }}
                       initial={{ width: 0 }}
                       animate={{ width: `${item.men}%` }}
@@ -286,7 +385,7 @@ const AudienceTab = ({ data, timePeriod, onOpenTimePeriodModal, onSelectPeriod }
                     />
                   )}
                 </div>
-                <div style={{ fontSize: '13px', color: '#ffffff', fontWeight: '600', minWidth: '45px', textAlign: 'right' }}>
+                <div style={{ fontSize: '13.5px', color: '#ffffff', fontWeight: '600', minWidth: '46px', textAlign: 'right' }}>
                   {item.total.toFixed(1)}%
                 </div>
               </div>
@@ -304,7 +403,7 @@ const AudienceTab = ({ data, timePeriod, onOpenTimePeriodModal, onSelectPeriod }
 
       {/* Top locations */}
       <div style={{ marginBottom: '28px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '14px' }}>
           <h3 style={{ fontSize: '15px', fontWeight: '700', color: '#ffffff', margin: 0 }}>
             Top locations
           </h3>
@@ -312,17 +411,17 @@ const AudienceTab = ({ data, timePeriod, onOpenTimePeriodModal, onSelectPeriod }
         </div>
 
         {/* Toggle Pills: Countries | Cities */}
-        <div style={{ display: 'flex', gap: '8px', marginBottom: '14px' }}>
+        <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
           <button
             onClick={() => setLocationType('Countries')}
             style={{
-              padding: '6px 18px',
+              padding: '7px 20px',
               borderRadius: '9999px',
-              backgroundColor: locationType === 'Countries' ? '#ffffff' : '#21242a',
+              backgroundColor: locationType === 'Countries' ? '#2b2e36' : 'transparent',
               border: 'none',
-              color: locationType === 'Countries' ? '#000000' : '#ffffff',
-              fontSize: '13px',
-              fontWeight: locationType === 'Countries' ? '700' : '500',
+              color: '#ffffff',
+              fontSize: '14px',
+              fontWeight: '600',
               cursor: 'pointer',
               transition: 'all 0.15s ease',
             }}
@@ -332,13 +431,13 @@ const AudienceTab = ({ data, timePeriod, onOpenTimePeriodModal, onSelectPeriod }
           <button
             onClick={() => setLocationType('Cities')}
             style={{
-              padding: '6px 18px',
+              padding: '7px 20px',
               borderRadius: '9999px',
-              backgroundColor: locationType === 'Cities' ? '#ffffff' : '#21242a',
+              backgroundColor: locationType === 'Cities' ? '#2b2e36' : 'transparent',
               border: 'none',
-              color: locationType === 'Cities' ? '#000000' : '#ffffff',
-              fontSize: '13px',
-              fontWeight: locationType === 'Cities' ? '700' : '500',
+              color: '#ffffff',
+              fontSize: '14px',
+              fontWeight: '600',
               cursor: 'pointer',
               transition: 'all 0.15s ease',
             }}
@@ -360,15 +459,15 @@ const AudienceTab = ({ data, timePeriod, onOpenTimePeriodModal, onSelectPeriod }
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <div style={{
                   flex: 1,
-                  height: '6px',
-                  backgroundColor: '#272932',
+                  height: '6.5px',
+                  backgroundColor: '#25272d',
                   borderRadius: '9999px',
                   overflow: 'hidden'
                 }}>
                   <motion.div
                     style={{
                       height: '100%',
-                      backgroundColor: '#d946ef',
+                      backgroundColor: '#eb83e5',
                       borderRadius: '9999px'
                     }}
                     initial={{ width: 0 }}
